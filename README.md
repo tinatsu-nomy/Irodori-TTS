@@ -30,25 +30,28 @@ For an OpenAI-compatible inference API server, see
 >
 > Tested environment:
 >
+> - NVIDIA DGX Spark / GB10 (Compute Capability 12.1)
 > - Linux aarch64
-> - NVIDIA DGX Spark / GB10
+> - Python 3.12
 > - CUDA 13.0
 > - PyTorch 2.10.0+cu130
 > - torchaudio 2.10.0+cu130
-> - Python 3.12
+> - Irodori-TTS-v5-Small
+> - BF16 inference
+> - SoundFile fallback without TorchCodec
 >
 > TorchCodec is not installed on aarch64. Audio loading and saving fall
 > back to SoundFile when torchaudio requires TorchCodec.
 >
 > Currently verified:
 >
-> - VoiceDesign
-> - Reference-audio inference
+> - VoiceDesign (Voice caption)
+> - Style Caption
+> - Single Reference Voice
 > - Multiple Reference Clips
-> - CUDA inference on GB10
-> - SoundFile fallback without TorchCodec
 >
-> Other inference/training features have not yet been validated on aarch64.
+> Other features have not yet been validated on this branch.
+>
 
 ## Features
 
