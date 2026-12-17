@@ -124,6 +124,7 @@ class RuntimeKey:
     # Encode reading text without rare long tokens (see token_split.py). The rule was tuned
     # on v4.1 Small and is not evaluated on v5 yet.
     split_rare_tokens: bool = False
+    decoder_variant: str = "original"
 
 
 def _right_pad_cat(tensors: list[torch.Tensor | None]) -> torch.Tensor | None:
@@ -218,6 +219,10 @@ class InferenceRuntime:
             deterministic_encode=bool(key.codec_deterministic_encode),
             deterministic_decode=bool(key.codec_deterministic_decode),
         )
+        if key.decoder_variant != "original":
+            from .distill import install_decoder
+
+            install_decoder(codec, key.decoder_variant)
         if model_cfg.latent_dim != codec.latent_dim:
             raise ValueError(
                 f"Latent dimension mismatch: checkpoint latent_dim={model_cfg.latent_dim} but codec latent_dim={codec.latent_dim}. "
@@ -440,7 +445,11 @@ class InferenceRuntime:
                 "use a speaker reference or no speaker condition"
             )
         uses_speaker = req.uses_speaker
-        num_steps = resolve_num_steps(req, is_meanflow=self.is_meanflow)
+        num_steps = getattr(self.model, "pdd_steps", 0)
+        if num_steps:
+            log_fn(f"[runtime] PDD-{num_steps}: fixed schedule, RF steps and CFG ignored")
+        else:
+            num_steps = resolve_num_steps(req, is_meanflow=self.is_meanflow)
         log_fn(self._start_line(req, num_steps))
 
         manual_seconds, duration_scale, min_seconds, max_seconds = resolve_duration_bounds(
@@ -856,6 +865,8 @@ class InferenceRuntime:
             step_callback=step_callback,
         )
         stage = "sample_meanflow" if self.is_meanflow else "sample_rf"
+        if getattr(self.model, "pdd_steps", 0):
+            stage = "sample_pdd"
         _record_stage(plans, stage, elapsed_seconds(start, self.model_device), log_fn)
         return latents
 

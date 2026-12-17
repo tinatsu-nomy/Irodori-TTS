@@ -268,6 +268,9 @@ def build_model(checkpoint: LoadedCheckpoint) -> TextToLatentRFDiT:
         pretrained_backbone_config=checkpoint.text_encoder_config,
         load_pretrained_backbone_weights=False,
     )
+    from .distill import configure_pdd
+
+    configure_pdd(model, checkpoint.state)
     model.load_state_dict(checkpoint.state, assign=True)
     return model
 

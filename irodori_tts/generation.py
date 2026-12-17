@@ -1,5 +1,5 @@
 """Latent generation for a batch of rows: encode the conditions and each row's preceding
-audio, then run the sampler that fits the model (RF with guidance, or MeanFlow)."""
+audio, then run the sampler that fits the model (RF with guidance, MeanFlow or PDD)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import torch
 
 from .config import SamplingConfig
 from .dataset import pad_latents
+from .distill import sample_pdd
 from .guidance import CfgGuidance
 from .meanflow import sample_euler_meanflow
 from .model import TextToLatentRFDiT
@@ -55,7 +56,7 @@ def generate_latents(
     rf_options: Mapping[str, Any] | None = None,
     step_callback: Callable[[int, int], None] | None = None,
 ) -> torch.Tensor:
-    """Generate every row in one pass with the ordinary RF/MF sampler.
+    """Generate every row in one pass with the checkpoint-specific RF, MeanFlow or PDD sampler.
 
     ``batch`` is a collated batch (see ``model.encode_conditions``) of requests and
     candidates; every row keeps its own length (``total_frames``, in frames) and its own
@@ -87,6 +88,7 @@ def generate_latents(
             f"Target of {max(lengths)} frames exceeds the one-pass limit of {max_clip_frames}"
         )
     device = model.device
+    pdd = getattr(model, "pdd_steps", 0)
     meanflow = model.cfg.flow_parameterization == "meanflow"
     guidance = CfgGuidance() if guidance is None else guidance
     with torch.inference_mode():
@@ -99,7 +101,10 @@ def generate_latents(
             # A row without text has no tags to guide either.
             tag_rows = tag_rows & ~batch["text_drop"].to(tag_rows.device)
         untagged = None
-        if tag_rows is not None and tag_rows.any() and not meanflow and guidance.needs_tag_branch:
+        if (
+            not (meanflow or pdd) and tag_rows is not None
+            and tag_rows.any() and guidance.needs_tag_branch
+        ):
             conditions, state, mask = model.encode_untagged_text(
                 conditions, batch["untagged_ids"], untagged_mask, tag_rows
             )
@@ -134,7 +139,7 @@ def generate_latents(
         }
         if step_callback is not None:
             common["step_callback"] = step_callback
-        if str(speaker_uncond_mode).strip().lower() == "noise" and not meanflow:
+        if str(speaker_uncond_mode).strip().lower() == "noise" and not (meanflow or pdd):
             # The speaker noise comes from the same stream as the initial noise, so the
             # sampler draws both, from the first row's seed.
             common["seed"] = seeds[0]
@@ -147,7 +152,14 @@ def generate_latents(
                     for i, n in enumerate(lengths)
                 ]
             )[0]
-        if meanflow:
+        if pdd:
+            x = sample_pdd(
+                model, conditions, latent_mask,
+                initial_noise=common["initial_noise"],
+                use_context_kv_cache=use_context_kv_cache,
+                step_callback=step_callback,
+            )
+        elif meanflow:
             x = sample_euler_meanflow(model, conditions, latent_mask, **common)
         else:
             x = sample_euler_rf_cfg(
