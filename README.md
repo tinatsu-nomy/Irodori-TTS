@@ -28,7 +28,7 @@ For an OpenAI-compatible inference API server, see
 >
 > This branch is not intended to be merged into upstream `main`.
 >
-> Tested environment:
+> ### Tested environment:
 >
 > - NVIDIA DGX Spark / GB10 (Compute Capability 12.1)
 > - Linux aarch64
@@ -43,12 +43,39 @@ For an OpenAI-compatible inference API server, see
 > TorchCodec is not installed on aarch64. Audio loading and saving fall
 > back to SoundFile when torchaudio requires TorchCodec.
 >
-> Currently verified:
->
-> - VoiceDesign (Voice caption)
-> - Style Caption
-> - Single Reference Voice
+> ### Verified features
+> 
+> The following features have been verified on NVIDIA DGX Spark (GB10)
+> running Linux/aarch64 with CUDA 13.0.
+> 
+> #### Standard inference
+> 
+> - Irodori-TTS v5-Small
+> - CUDA inference with BF16 precision
+> - VoiceDesign (voice caption)
+> - Reference-audio inference
 > - Multiple Reference Clips
+> - Style Caption
+> - SoundFile fallback without TorchCodec
+> - SilentCipher watermarking
+> 
+> #### Distilled inference
+> 
+> - Irodori-TTS v5-Small PDD-4step
+> - Distilled DACVAE decoder (w768-48k)
+> - Automatic PDD checkpoint detection
+> - VoiceDesign with Style Caption
+> - Reference-audio inference with Style Caption
+> - 48 kHz waveform generation
+> 
+> #### Not yet verified
+> 
+> - PDD-2step
+> - Distilled DACVAE decoder (w384-48k)
+> - Multiple Reference Clips with PDD
+> - Training and fine-tuning
+> - LoRA adapters
+> - torch.compile acceleration
 >
 > Other features have not yet been validated on this branch.
 >
